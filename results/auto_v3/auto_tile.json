@@ -1,0 +1,98 @@
+{
+  "class": "tile",
+  "tau_auto": 0.04,
+  "all_mbqs": [
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.1138156194895193
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.11148894212308226
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.10891282768266365
+    },
+    {
+      "tau": 0.01,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.1086483019937557
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.044145661319353886
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.043259572131568565
+    },
+    {
+      "tau": 0.01,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.0424777424637866
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.041820064142673016
+    }
+  ],
+  "top3_ap": [
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.1138156194895193,
+      "pixel_ap": 0.5628
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.044145661319353886,
+      "pixel_ap": 0.5579
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.043259572131568565,
+      "pixel_ap": 0.5579
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.10891282768266365,
+      "pixel_ap": 0.5544
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.11148894212308226,
+      "pixel_ap": 0.5409
+    }
+  ],
+  "best": {
+    "tau": 0.02,
+    "sampling_type": "greedy",
+    "bank_size": 70000,
+    "mbqs": 0.1138156194895193,
+    "pixel_ap": 0.5628
+  }
+}

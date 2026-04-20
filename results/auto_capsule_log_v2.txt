@@ -1,0 +1,127 @@
+15:59:15 [INFO] auto_ccifps: Device: cuda:0
+15:59:15 [INFO] auto_ccifps: Class: capsule  Budget: 70000  Layers: L2-3
+15:59:15 [INFO] auto_ccifps: Extracting features for 'capsule' …
+15:59:16 [INFO] faiss.loader: Loading faiss with AVX2 support.
+15:59:16 [INFO] faiss.loader: Could not load library with AVX2 support due to:
+ModuleNotFoundError("No module named 'faiss.swigfaiss_avx2'")
+15:59:16 [INFO] faiss.loader: Loading faiss.
+15:59:16 [INFO] faiss.loader: Successfully loaded faiss.
+/userHome/userhome4/sehoon/miniconda3/envs/patchcore/lib/python3.8/site-packages/torchvision/models/_utils.py:208: UserWarning: The parameter 'pretrained' is deprecated since 0.13 and may be removed in the future, please use 'weights' instead.
+  warnings.warn(
+/userHome/userhome4/sehoon/miniconda3/envs/patchcore/lib/python3.8/site-packages/torchvision/models/_utils.py:223: UserWarning: Arguments other than a weight enum or `None` for 'weights' are deprecated since 0.13 and may be removed in the future. The current behavior is equivalent to passing `weights=Wide_ResNet50_2_Weights.IMAGENET1K_V1`. You can also use `weights=Wide_ResNet50_2_Weights.DEFAULT` to get the most up-to-date weights.
+  warnings.warn(msg)
+15:59:22 [INFO] auto_ccifps: Extracted 171696 patches (128D)
+15:59:22 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:22 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.02, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:22 [INFO] patchcore.sampler: [τ_auto] class=capsule: knee=0.0165 (clamped to [0.01, 0.03])
+15:59:22 [INFO] auto_ccifps: τ_auto = 0.0165
+15:59:22 [INFO] auto_ccifps: Testing 6 configurations: [(0.0115, 'greedy'), (0.0115, 'd2'), (0.0165, 'greedy'), (0.0165, 'd2'), (0.0215, 'greedy'), (0.0215, 'd2')]
+15:59:22 [INFO] auto_ccifps:   Building bank: τ=0.0115 sampler=greedy
+15:59:22 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:22 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0115, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:22 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0115
+15:59:22 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0115, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0115):   0%|          | 0/70000 [00:00<?, ?it/s]Algorithm 1 Hybrid (tau=0.0115):   1%|          | 417/70000 [00:00<00:16, 4163.19it/s]Algorithm 1 Hybrid (tau=0.0115):   1%|▏         | 937/70000 [00:00<00:14, 4768.18it/s]Algorithm 1 Hybrid (tau=0.0115):   2%|▏         | 1456/70000 [00:00<00:13, 4956.27it/s]15:59:22 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.022987) < threshold (0.023000)
+Algorithm 1 Hybrid (tau=0.0115):   3%|▎         | 1816/70000 [00:00<00:13, 4905.86it/s]
+15:59:22 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 1816 / 171696 features (tau=0.0115, budget=70000, utilization=2.6%)
+15:59:22 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=1816, dist=[min=0.0115, median=0.0748, max=0.1906]
+15:59:22 [INFO] patchcore.sampler: Final memory size: 1816 patches
+15:59:22 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=1.000, dispersion=0.0730, redundancy=0.0000 → MBQS=0.0730
+15:59:22 [INFO] auto_ccifps:   → bank_size=1816, MBQS=0.0730
+15:59:22 [INFO] auto_ccifps:   Building bank: τ=0.0115 sampler=d2
+15:59:22 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:22 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0115, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:22 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0115
+15:59:22 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0115, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0115):   0%|          | 0/70000 [00:00<?, ?it/s]Algorithm 1 Hybrid (tau=0.0115):   0%|          | 206/70000 [00:00<00:33, 2056.90it/s]Algorithm 1 Hybrid (tau=0.0115):   1%|          | 505/70000 [00:00<00:26, 2601.61it/s]Algorithm 1 Hybrid (tau=0.0115):   1%|          | 801/70000 [00:00<00:25, 2761.91it/s]Algorithm 1 Hybrid (tau=0.0115):   2%|▏         | 1098/70000 [00:00<00:24, 2842.22it/s]Algorithm 1 Hybrid (tau=0.0115):   2%|▏         | 1394/70000 [00:00<00:23, 2883.89it/s]Algorithm 1 Hybrid (tau=0.0115):   2%|▏         | 1691/70000 [00:00<00:23, 2910.43it/s]Algorithm 1 Hybrid (tau=0.0115):   3%|▎         | 1988/70000 [00:00<00:23, 2927.66it/s]Algorithm 1 Hybrid (tau=0.0115):   3%|▎         | 2286/70000 [00:00<00:23, 2942.28it/s]Algorithm 1 Hybrid (tau=0.0115):   4%|▎         | 2584/70000 [00:00<00:22, 2951.18it/s]Algorithm 1 Hybrid (tau=0.0115):   4%|▍         | 2883/70000 [00:01<00:22, 2961.36it/s]Algorithm 1 Hybrid (tau=0.0115):   5%|▍         | 3181/70000 [00:01<00:22, 2964.29it/s]Algorithm 1 Hybrid (tau=0.0115):   5%|▍         | 3480/70000 [00:01<00:22, 2969.47it/s]Algorithm 1 Hybrid (tau=0.0115):   5%|▌         | 3778/70000 [00:01<00:22, 2970.91it/s]Algorithm 1 Hybrid (tau=0.0115):   6%|▌         | 4077/70000 [00:01<00:22, 2974.42it/s]Algorithm 1 Hybrid (tau=0.0115):   6%|▋         | 4376/70000 [00:01<00:22, 2977.91it/s]Algorithm 1 Hybrid (tau=0.0115):   7%|▋         | 4674/70000 [00:01<00:21, 2975.86it/s]Algorithm 1 Hybrid (tau=0.0115):   7%|▋         | 4972/70000 [00:01<00:21, 2965.06it/s]Algorithm 1 Hybrid (tau=0.0115):   8%|▊         | 5270/70000 [00:01<00:21, 2966.78it/s]Algorithm 1 Hybrid (tau=0.0115):   8%|▊         | 5568/70000 [00:01<00:21, 2969.01it/s]Algorithm 1 Hybrid (tau=0.0115):   8%|▊         | 5865/70000 [00:02<00:21, 2963.91it/s]Algorithm 1 Hybrid (tau=0.0115):   9%|▉         | 6162/70000 [00:02<00:21, 2964.38it/s]Algorithm 1 Hybrid (tau=0.0115):   9%|▉         | 6462/70000 [00:02<00:21, 2973.47it/s]Algorithm 1 Hybrid (tau=0.0115):  10%|▉         | 6760/70000 [00:02<00:21, 2973.31it/s]Algorithm 1 Hybrid (tau=0.0115):  10%|█         | 7058/70000 [00:02<00:21, 2973.31it/s]Algorithm 1 Hybrid (tau=0.0115):  11%|█         | 7356/70000 [00:02<00:21, 2974.62it/s]Algorithm 1 Hybrid (tau=0.0115):  11%|█         | 7655/70000 [00:02<00:20, 2976.57it/s]Algorithm 1 Hybrid (tau=0.0115):  11%|█▏        | 7953/70000 [00:02<00:20, 2968.88it/s]Algorithm 1 Hybrid (tau=0.0115):  12%|█▏        | 8250/70000 [00:02<00:20, 2966.89it/s]Algorithm 1 Hybrid (tau=0.0115):  12%|█▏        | 8547/70000 [00:02<00:20, 2965.61it/s]Algorithm 1 Hybrid (tau=0.0115):  13%|█▎        | 8845/70000 [00:03<00:20, 2969.00it/s]Algorithm 1 Hybrid (tau=0.0115):  13%|█▎        | 9142/70000 [00:03<00:20, 2961.34it/s]Algorithm 1 Hybrid (tau=0.0115):  13%|█▎        | 9439/70000 [00:03<00:20, 2963.59it/s]Algorithm 1 Hybrid (tau=0.0115):  14%|█▍        | 9737/70000 [00:03<00:20, 2967.83it/s]Algorithm 1 Hybrid (tau=0.0115):  14%|█▍        | 10036/70000 [00:03<00:20, 2971.60it/s]Algorithm 1 Hybrid (tau=0.0115):  15%|█▍        | 10336/70000 [00:03<00:20, 2977.07it/s]Algorithm 1 Hybrid (tau=0.0115):  15%|█▌        | 10634/70000 [00:03<00:19, 2974.39it/s]Algorithm 1 Hybrid (tau=0.0115):  16%|█▌        | 10932/70000 [00:03<00:19, 2973.72it/s]Algorithm 1 Hybrid (tau=0.0115):  16%|█▌        | 11231/70000 [00:03<00:19, 2977.34it/s]Algorithm 1 Hybrid (tau=0.0115):  16%|█▋        | 11529/70000 [00:03<00:19, 2974.57it/s]Algorithm 1 Hybrid (tau=0.0115):  17%|█▋        | 11827/70000 [00:04<00:19, 2975.85it/s]Algorithm 1 Hybrid (tau=0.0115):  17%|█▋        | 12126/70000 [00:04<00:19, 2978.60it/s]Algorithm 1 Hybrid (tau=0.0115):  18%|█▊        | 12425/70000 [00:04<00:19, 2981.97it/s]Algorithm 1 Hybrid (tau=0.0115):  18%|█▊        | 12724/70000 [00:04<00:19, 2976.00it/s]Algorithm 1 Hybrid (tau=0.0115):  19%|█▊        | 13022/70000 [00:04<00:19, 2977.16it/s]Algorithm 1 Hybrid (tau=0.0115):  19%|█▉        | 13321/70000 [00:04<00:19, 2980.17it/s]Algorithm 1 Hybrid (tau=0.0115):  19%|█▉        | 13620/70000 [00:04<00:18, 2977.71it/s]Algorithm 1 Hybrid (tau=0.0115):  20%|█▉        | 13918/70000 [00:04<00:18, 2971.30it/s]Algorithm 1 Hybrid (tau=0.0115):  20%|██        | 14216/70000 [00:04<00:18, 2964.77it/s]Algorithm 1 Hybrid (tau=0.0115):  21%|██        | 14513/70000 [00:04<00:18, 2952.44it/s]Algorithm 1 Hybrid (tau=0.0115):  21%|██        | 14811/70000 [00:05<00:18, 2958.75it/s]Algorithm 1 Hybrid (tau=0.0115):  22%|██▏       | 15107/70000 [00:05<00:18, 2954.09it/s]Algorithm 1 Hybrid (tau=0.0115):  22%|██▏       | 15404/70000 [00:05<00:18, 2957.73it/s]Algorithm 1 Hybrid (tau=0.0115):  22%|██▏       | 15702/70000 [00:05<00:18, 2961.48it/s]Algorithm 1 Hybrid (tau=0.0115):  23%|██▎       | 16001/70000 [00:05<00:18, 2967.63it/s]Algorithm 1 Hybrid (tau=0.0115):  23%|██▎       | 16298/70000 [00:05<00:18, 2959.01it/s]Algorithm 1 Hybrid (tau=0.0115):  24%|██▎       | 16594/70000 [00:05<00:18, 2953.78it/s]Algorithm 1 Hybrid (tau=0.0115):  24%|██▍       | 16890/70000 [00:05<00:17, 2951.33it/s]Algorithm 1 Hybrid (tau=0.0115):  25%|██▍       | 17186/70000 [00:05<00:17, 2952.35it/s]Algorithm 1 Hybrid (tau=0.0115):  25%|██▍       | 17482/70000 [00:05<00:17, 2938.67it/s]Algorithm 1 Hybrid (tau=0.0115):  25%|██▌       | 17778/70000 [00:06<00:17, 2942.50it/s]Algorithm 1 Hybrid (tau=0.0115):  26%|██▌       | 18073/70000 [00:06<00:17, 2942.17it/s]Algorithm 1 Hybrid (tau=0.0115):  26%|██▌       | 18369/70000 [00:06<00:17, 2946.87it/s]Algorithm 1 Hybrid (tau=0.0115):  27%|██▋       | 18665/70000 [00:06<00:17, 2948.05it/s]Algorithm 1 Hybrid (tau=0.0115):  27%|██▋       | 18961/70000 [00:06<00:17, 2951.59it/s]Algorithm 1 Hybrid (tau=0.0115):  28%|██▊       | 19257/70000 [00:06<00:17, 2953.46it/s]Algorithm 1 Hybrid (tau=0.0115):  28%|██▊       | 19553/70000 [00:06<00:17, 2953.16it/s]Algorithm 1 Hybrid (tau=0.0115):  28%|██▊       | 19849/70000 [00:06<00:17, 2947.03it/s]Algorithm 1 Hybrid (tau=0.0115):  29%|██▉       | 20145/70000 [00:06<00:16, 2948.29it/s]Algorithm 1 Hybrid (tau=0.0115):  29%|██▉       | 20440/70000 [00:06<00:16, 2940.11it/s]Algorithm 1 Hybrid (tau=0.0115):  30%|██▉       | 20735/70000 [00:07<00:16, 2941.13it/s]Algorithm 1 Hybrid (tau=0.0115):  30%|███       | 21031/70000 [00:07<00:16, 2944.54it/s]Algorithm 1 Hybrid (tau=0.0115):  30%|███       | 21328/70000 [00:07<00:16, 2949.24it/s]Algorithm 1 Hybrid (tau=0.0115):  31%|███       | 21624/70000 [00:07<00:16, 2950.27it/s]Algorithm 1 Hybrid (tau=0.0115):  31%|███▏      | 21920/70000 [00:07<00:16, 2950.36it/s]Algorithm 1 Hybrid (tau=0.0115):  32%|███▏      | 22216/70000 [00:07<00:16, 2949.70it/s]Algorithm 1 Hybrid (tau=0.0115):  32%|███▏      | 22511/70000 [00:07<00:16, 2948.05it/s]Algorithm 1 Hybrid (tau=0.0115):  33%|███▎      | 22806/70000 [00:07<00:16, 2937.41it/s]Algorithm 1 Hybrid (tau=0.0115):  33%|███▎      | 23100/70000 [00:07<00:15, 2937.28it/s]Algorithm 1 Hybrid (tau=0.0115):  33%|███▎      | 23394/70000 [00:07<00:15, 2936.18it/s]Algorithm 1 Hybrid (tau=0.0115):  34%|███▍      | 23690/70000 [00:08<00:15, 2942.14it/s]Algorithm 1 Hybrid (tau=0.0115):  34%|███▍      | 23985/70000 [00:08<00:15, 2944.37it/s]Algorithm 1 Hybrid (tau=0.0115):  35%|███▍      | 24280/70000 [00:08<00:15, 2944.81it/s]Algorithm 1 Hybrid (tau=0.0115):  35%|███▌      | 24577/70000 [00:08<00:15, 2950.73it/s]Algorithm 1 Hybrid (tau=0.0115):  36%|███▌      | 24875/70000 [00:08<00:15, 2958.14it/s]Algorithm 1 Hybrid (tau=0.0115):  36%|███▌      | 25173/70000 [00:08<00:15, 2963.98it/s]Algorithm 1 Hybrid (tau=0.0115):  36%|███▋      | 25470/70000 [00:08<00:15, 2964.86it/s]15:59:31 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.022919) < threshold (0.023000)
+Algorithm 1 Hybrid (tau=0.0115):  37%|███▋      | 25623/70000 [00:08<00:15, 2950.87it/s]
+15:59:31 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 25623 / 171696 features (tau=0.0115, budget=70000, utilization=36.6%)
+15:59:31 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=25623, dist=[min=0.0009, median=0.0699, max=0.1780]
+15:59:31 [INFO] patchcore.sampler: Final memory size: 25623 patches
+15:59:33 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=0.775, dispersion=0.0678, redundancy=0.0008 → MBQS=0.0525
+15:59:33 [INFO] auto_ccifps:   → bank_size=25623, MBQS=0.0525
+15:59:33 [INFO] auto_ccifps:   Building bank: τ=0.0165 sampler=greedy
+15:59:33 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:33 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0165, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:33 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0165
+15:59:33 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0165, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0165):   0%|          | 0/70000 [00:00<?, ?it/s]Algorithm 1 Hybrid (tau=0.0165):   1%|          | 519/70000 [00:00<00:13, 5181.23it/s]15:59:33 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.032998) < threshold (0.033000)
+Algorithm 1 Hybrid (tau=0.0165):   1%|          | 655/70000 [00:00<00:13, 5162.96it/s]
+15:59:33 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 655 / 171696 features (tau=0.0165, budget=70000, utilization=0.9%)
+15:59:33 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=655, dist=[min=0.0165, median=0.0771, max=0.1892]
+15:59:33 [INFO] patchcore.sampler: Final memory size: 655 patches
+15:59:33 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=1.000, dispersion=0.0763, redundancy=0.0000 → MBQS=0.0763
+15:59:33 [INFO] auto_ccifps:   → bank_size=655, MBQS=0.0763
+15:59:33 [INFO] auto_ccifps:   Building bank: τ=0.0165 sampler=d2
+15:59:33 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:33 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0165, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:33 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0165
+15:59:33 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0165, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0165):   0%|          | 0/70000 [00:00<?, ?it/s]Algorithm 1 Hybrid (tau=0.0165):   0%|          | 296/70000 [00:00<00:23, 2956.65it/s]Algorithm 1 Hybrid (tau=0.0165):   1%|          | 592/70000 [00:00<00:23, 2935.11it/s]Algorithm 1 Hybrid (tau=0.0165):   1%|▏         | 886/70000 [00:00<00:23, 2934.05it/s]Algorithm 1 Hybrid (tau=0.0165):   2%|▏         | 1181/70000 [00:00<00:23, 2939.16it/s]Algorithm 1 Hybrid (tau=0.0165):   2%|▏         | 1476/70000 [00:00<00:23, 2943.05it/s]Algorithm 1 Hybrid (tau=0.0165):   3%|▎         | 1773/70000 [00:00<00:23, 2952.03it/s]Algorithm 1 Hybrid (tau=0.0165):   3%|▎         | 2069/70000 [00:00<00:22, 2953.53it/s]Algorithm 1 Hybrid (tau=0.0165):   3%|▎         | 2366/70000 [00:00<00:22, 2957.09it/s]Algorithm 1 Hybrid (tau=0.0165):   4%|▍         | 2662/70000 [00:00<00:22, 2956.24it/s]Algorithm 1 Hybrid (tau=0.0165):   4%|▍         | 2958/70000 [00:01<00:22, 2952.44it/s]Algorithm 1 Hybrid (tau=0.0165):   5%|▍         | 3254/70000 [00:01<00:22, 2944.92it/s]Algorithm 1 Hybrid (tau=0.0165):   5%|▌         | 3549/70000 [00:01<00:22, 2945.26it/s]Algorithm 1 Hybrid (tau=0.0165):   5%|▌         | 3845/70000 [00:01<00:22, 2947.31it/s]Algorithm 1 Hybrid (tau=0.0165):   6%|▌         | 4141/70000 [00:01<00:22, 2948.85it/s]Algorithm 1 Hybrid (tau=0.0165):   6%|▋         | 4437/70000 [00:01<00:22, 2950.03it/s]Algorithm 1 Hybrid (tau=0.0165):   7%|▋         | 4734/70000 [00:01<00:22, 2955.86it/s]Algorithm 1 Hybrid (tau=0.0165):   7%|▋         | 5031/70000 [00:01<00:21, 2957.42it/s]Algorithm 1 Hybrid (tau=0.0165):   8%|▊         | 5328/70000 [00:01<00:21, 2958.99it/s]Algorithm 1 Hybrid (tau=0.0165):   8%|▊         | 5624/70000 [00:01<00:21, 2958.74it/s]Algorithm 1 Hybrid (tau=0.0165):   8%|▊         | 5921/70000 [00:02<00:21, 2961.46it/s]Algorithm 1 Hybrid (tau=0.0165):   9%|▉         | 6218/70000 [00:02<00:21, 2957.58it/s]Algorithm 1 Hybrid (tau=0.0165):   9%|▉         | 6514/70000 [00:02<00:21, 2955.02it/s]Algorithm 1 Hybrid (tau=0.0165):  10%|▉         | 6810/70000 [00:02<00:21, 2950.48it/s]Algorithm 1 Hybrid (tau=0.0165):  10%|█         | 7106/70000 [00:02<00:21, 2949.01it/s]Algorithm 1 Hybrid (tau=0.0165):  11%|█         | 7402/70000 [00:02<00:21, 2952.23it/s]Algorithm 1 Hybrid (tau=0.0165):  11%|█         | 7700/70000 [00:02<00:21, 2957.65it/s]Algorithm 1 Hybrid (tau=0.0165):  11%|█▏        | 7998/70000 [00:02<00:20, 2961.77it/s]Algorithm 1 Hybrid (tau=0.0165):  12%|█▏        | 8295/70000 [00:02<00:20, 2963.79it/s]Algorithm 1 Hybrid (tau=0.0165):  12%|█▏        | 8593/70000 [00:02<00:20, 2965.85it/s]Algorithm 1 Hybrid (tau=0.0165):  13%|█▎        | 8890/70000 [00:03<00:20, 2959.67it/s]Algorithm 1 Hybrid (tau=0.0165):  13%|█▎        | 9186/70000 [00:03<00:20, 2957.07it/s]Algorithm 1 Hybrid (tau=0.0165):  14%|█▎        | 9483/70000 [00:03<00:20, 2958.22it/s]Algorithm 1 Hybrid (tau=0.0165):  14%|█▍        | 9780/70000 [00:03<00:20, 2959.89it/s]15:59:36 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.032652) < threshold (0.033000)
+Algorithm 1 Hybrid (tau=0.0165):  14%|█▍        | 10017/70000 [00:03<00:20, 2954.00it/s]
+15:59:36 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 10017 / 171696 features (tau=0.0165, budget=70000, utilization=14.3%)
+15:59:36 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=10017, dist=[min=0.0010, median=0.0713, max=0.1799]
+15:59:36 [INFO] patchcore.sampler: Final memory size: 10017 patches
+15:59:37 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=0.760, dispersion=0.0683, redundancy=0.0018 → MBQS=0.0518
+15:59:37 [INFO] auto_ccifps:   → bank_size=10017, MBQS=0.0518
+15:59:37 [INFO] auto_ccifps:   Building bank: τ=0.0215 sampler=greedy
+15:59:37 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:37 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0215, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:37 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0215
+15:59:37 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0215, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0215):   0%|          | 0/70000 [00:00<?, ?it/s]15:59:37 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.042957) < threshold (0.043000)
+Algorithm 1 Hybrid (tau=0.0215):   0%|          | 310/70000 [00:00<00:13, 5169.49it/s]
+15:59:37 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 310 / 171696 features (tau=0.0215, budget=70000, utilization=0.4%)
+15:59:37 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=310, dist=[min=0.0215, median=0.0795, max=0.1892]
+15:59:37 [INFO] patchcore.sampler: Final memory size: 310 patches
+15:59:37 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=1.000, dispersion=0.0788, redundancy=0.0000 → MBQS=0.0788
+15:59:37 [INFO] auto_ccifps:   → bank_size=310, MBQS=0.0788
+15:59:37 [INFO] auto_ccifps:   Building bank: τ=0.0215 sampler=d2
+15:59:37 [INFO] patchcore.sampler: Class-Adaptive D2: Overriding exponent to 1.5 for capsule
+15:59:37 [INFO] patchcore.sampler: ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): tau=0.0215, max_memory_size=70000, use_hybrid=True, class_name=capsule, d2_exponent=1.5, use_pca_whitening=False(components=128)
+15:59:37 [INFO] patchcore.sampler: Starting CC-IFPS: 171696 patches, budget=70000, tau=0.0215
+15:59:37 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling: tau=0.0215, budget=70000 (upper bound)
+Algorithm 1 Hybrid (tau=0.0215):   0%|          | 0/70000 [00:00<?, ?it/s]Algorithm 1 Hybrid (tau=0.0215):   0%|          | 275/70000 [00:00<00:25, 2740.50it/s]Algorithm 1 Hybrid (tau=0.0215):   1%|          | 573/70000 [00:00<00:24, 2879.70it/s]Algorithm 1 Hybrid (tau=0.0215):   1%|          | 870/70000 [00:00<00:23, 2919.51it/s]Algorithm 1 Hybrid (tau=0.0215):   2%|▏         | 1166/70000 [00:00<00:23, 2933.11it/s]Algorithm 1 Hybrid (tau=0.0215):   2%|▏         | 1463/70000 [00:00<00:23, 2944.25it/s]Algorithm 1 Hybrid (tau=0.0215):   3%|▎         | 1760/70000 [00:00<00:23, 2951.57it/s]Algorithm 1 Hybrid (tau=0.0215):   3%|▎         | 2057/70000 [00:00<00:22, 2956.18it/s]Algorithm 1 Hybrid (tau=0.0215):   3%|▎         | 2355/70000 [00:00<00:22, 2963.34it/s]Algorithm 1 Hybrid (tau=0.0215):   4%|▍         | 2653/70000 [00:00<00:22, 2967.10it/s]Algorithm 1 Hybrid (tau=0.0215):   4%|▍         | 2951/70000 [00:01<00:22, 2969.12it/s]Algorithm 1 Hybrid (tau=0.0215):   5%|▍         | 3248/70000 [00:01<00:22, 2968.39it/s]15:59:38 [INFO] patchcore.sampler: Early stopping: max_min_dist (0.042576) < threshold (0.043000)
+Algorithm 1 Hybrid (tau=0.0215):   5%|▍         | 3372/70000 [00:01<00:22, 2947.27it/s]
+15:59:38 [INFO] patchcore.sampler: Algorithm 1 Hybrid Sampling complete: Selected 3372 / 171696 features (tau=0.0215, budget=70000, utilization=4.8%)
+15:59:38 [INFO] patchcore.sampler: Memory bank stats [capsule]: size=3372, dist=[min=0.0011, median=0.0721, max=0.1814]
+15:59:38 [INFO] patchcore.sampler: Final memory size: 3372 patches
+15:59:38 [INFO] patchcore.sampler: [MBQS] class=capsule: coverage=0.750, dispersion=0.0697, redundancy=0.0054 → MBQS=0.0520
+15:59:38 [INFO] auto_ccifps:   → bank_size=3372, MBQS=0.0520
+15:59:38 [INFO] auto_ccifps: 
+── MBQS Ranking ──────────────────────────────────────────
+15:59:38 [INFO] auto_ccifps:   #1: τ=0.0215 greedy bank=   310 MBQS=0.0788
+15:59:38 [INFO] auto_ccifps:   #2: τ=0.0165 greedy bank=   655 MBQS=0.0763
+15:59:38 [INFO] auto_ccifps:   #3: τ=0.0115 greedy bank=  1816 MBQS=0.0730
+15:59:38 [INFO] auto_ccifps:   #4: τ=0.0115 d2     bank= 25623 MBQS=0.0525
+15:59:38 [INFO] auto_ccifps:   #5: τ=0.0215 d2     bank=  3372 MBQS=0.0520
+15:59:38 [INFO] auto_ccifps:   #6: τ=0.0165 d2     bank= 10017 MBQS=0.0518
+15:59:38 [INFO] auto_ccifps: ─────────────────────────────────────────────────────────
+15:59:38 [INFO] auto_ccifps: 
+Running inference for rank-1 config: τ=0.0215 greedy
+15:59:38 [INFO] auto_ccifps: Running: CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python bin/run_patchcore.py --gpu 0 --seed 1 --log_group project --log_project Auto_capsule_Seed1_greedy_tau0.021_L2-3_mem70k_rank1 results/auto sampler cc_ifps --tau 0.0215 --max_memory_size 70000 --use_hybrid --sampling_type greedy --percentage 0.1 patch_core -b wideresnet50 -le layer2 -le layer3 --pretrain_embed_dimension 1024 --target_embed_dimension 1024 --anomaly_scorer_num_nn 5 --faiss_num_workers 4 dataset mvtec data -d capsule
+15:59:41 [INFO] auto_ccifps: Config rank1: Pixel AP=0.0000 (3s)
+15:59:41 [INFO] auto_ccifps: 
+Running inference for rank-2 config: τ=0.0165 greedy
+15:59:41 [INFO] auto_ccifps: Running: CUDA_VISIBLE_DEVICES=0 PYTHONPATH=src python bin/run_patchcore.py --gpu 0 --seed 1 --log_group project --log_project Auto_capsule_Seed1_greedy_tau0.017_L2-3_mem70k_rank2 results/auto sampler cc_ifps --tau 0.0165 --max_memory_size 70000 --use_hybrid --sampling_type greedy --percentage 0.1 patch_core -b wideresnet50 -le layer2 -le layer3 --pretrain_embed_dimension 1024 --target_embed_dimension 1024 --anomaly_scorer_num_nn 5 --faiss_num_workers 4 dataset mvtec data -d capsule
+15:59:45 [INFO] auto_ccifps: Config rank2: Pixel AP=0.0000 (3s)
+15:59:45 [INFO] auto_ccifps: Results saved to results/auto/auto_capsule.json
+
+=================================================================
+  AUTO CC-IFPS RESULT  |  class: capsule
+=================================================================
+  τ_auto estimated   : 0.0165
+  Budget             : 70,000
+  Layers             : L2-3
+  τ candidates tested: [0.0215, 0.0165, 0.0115, 0.0115, 0.0215, 0.0165]
+
+  ★ Best configuration:
+    τ            = 0.0215
+    sampler      = greedy
+    bank size    = 310
+    MBQS         = 0.0788
+    Pixel AP     = 0.0000
+
+  Total elapsed: 30s
+=================================================================
+

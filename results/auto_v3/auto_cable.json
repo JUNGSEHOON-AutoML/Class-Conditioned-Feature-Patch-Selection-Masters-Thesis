@@ -1,0 +1,98 @@
+{
+  "class": "cable",
+  "tau_auto": 0.04,
+  "all_mbqs": [
+    {
+      "tau": 0.01,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.308151144521246
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.30700072891876845
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.3042301285142613
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.3014742170576379
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.21969440118700148
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.2130660920154858
+    },
+    {
+      "tau": 0.01,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.21264055712041857
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.20774467794025062
+    }
+  ],
+  "top3_ap": [
+    {
+      "tau": 0.01,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.308151144521246,
+      "pixel_ap": 0.6435
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.3042301285142613,
+      "pixel_ap": 0.6435
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.30700072891876845,
+      "pixel_ap": 0.6411
+    },
+    {
+      "tau": 0.04,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.21969440118700148,
+      "pixel_ap": 0.6365
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.2130660920154858,
+      "pixel_ap": 0.6365
+    }
+  ],
+  "best": {
+    "tau": 0.01,
+    "sampling_type": "greedy",
+    "bank_size": 70000,
+    "mbqs": 0.308151144521246,
+    "pixel_ap": 0.6435
+  }
+}

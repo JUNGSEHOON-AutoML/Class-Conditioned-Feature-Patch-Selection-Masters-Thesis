@@ -1,0 +1,110 @@
+{
+  "class": "toothbrush",
+  "tau_auto": 0.01617249846458435,
+  "all_mbqs": [
+    {
+      "tau": 0.01,
+      "sampling_type": "greedy",
+      "bank_size": 28176,
+      "mbqs": 0.2891197304786801
+    },
+    {
+      "tau": 0.0162,
+      "sampling_type": "greedy",
+      "bank_size": 18841,
+      "mbqs": 0.28386365903248306
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 15035,
+      "mbqs": 0.2751756302494374
+    },
+    {
+      "tau": 0.01,
+      "sampling_type": "d2",
+      "bank_size": 46863,
+      "mbqs": 0.2717895209789276
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 41026,
+      "mbqs": 0.27088165690264593
+    },
+    {
+      "tau": 0.0162,
+      "sampling_type": "d2",
+      "bank_size": 43868,
+      "mbqs": 0.2708663019461516
+    },
+    {
+      "tau": 0.0212,
+      "sampling_type": "d2",
+      "bank_size": 41622,
+      "mbqs": 0.2700164212124204
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 37014,
+      "mbqs": 0.268477359055574
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 7548,
+      "mbqs": 0.2632167797033691
+    },
+    {
+      "tau": 0.0212,
+      "sampling_type": "greedy",
+      "bank_size": 12417,
+      "mbqs": 0.26276584003008907
+    }
+  ],
+  "top3_ap": [
+    {
+      "tau": 0.01,
+      "sampling_type": "d2",
+      "bank_size": 46863,
+      "mbqs": 0.2717895209789276,
+      "pixel_ap": 0.3871
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "d2",
+      "bank_size": 41026,
+      "mbqs": 0.27088165690264593,
+      "pixel_ap": 0.3869
+    },
+    {
+      "tau": 0.01,
+      "sampling_type": "greedy",
+      "bank_size": 28176,
+      "mbqs": 0.2891197304786801,
+      "pixel_ap": 0.3845
+    },
+    {
+      "tau": 0.0162,
+      "sampling_type": "greedy",
+      "bank_size": 18841,
+      "mbqs": 0.28386365903248306,
+      "pixel_ap": 0.3801
+    },
+    {
+      "tau": 0.02,
+      "sampling_type": "greedy",
+      "bank_size": 15035,
+      "mbqs": 0.2751756302494374,
+      "pixel_ap": 0.3798
+    }
+  ],
+  "best": {
+    "tau": 0.01,
+    "sampling_type": "d2",
+    "bank_size": 46863,
+    "mbqs": 0.2717895209789276,
+    "pixel_ap": 0.3871
+  }
+}

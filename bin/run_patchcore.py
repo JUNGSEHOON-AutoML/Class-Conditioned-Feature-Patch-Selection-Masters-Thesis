@@ -1,7 +1,9 @@
 import contextlib
+import csv
 import logging
 import os
 import sys
+import time
 
 import click
 import numpy as np
@@ -109,6 +111,9 @@ def run(
                 LOGGER.info(
                     "Utilizing PatchCore Ensemble (N={}).".format(len(PatchCore_list))
                 )
+            # ── OFFLINE PHASE: Feature extraction + Memory bank build ──────
+            torch.cuda.reset_peak_memory_stats(device)
+            t_offline_start = time.perf_counter()
             for i, PatchCore in enumerate(PatchCore_list):
                 torch.cuda.empty_cache()
                 if PatchCore.backbone.seed is not None:
@@ -118,9 +123,18 @@ def run(
                 )
                 torch.cuda.empty_cache()
                 PatchCore.fit(dataloaders["training"])
+            t_offline_end = time.perf_counter()
+            offline_time_s = t_offline_end - t_offline_start
+            peak_vram_mb = torch.cuda.max_memory_allocated(device) / (1024 ** 2)
+            LOGGER.info(
+                f"[TIMING] Offline time: {offline_time_s:.2f}s | "
+                f"Peak VRAM: {peak_vram_mb:.1f} MB"
+            )
 
             torch.cuda.empty_cache()
             aggregator = {"scores": [], "segmentations": []}
+            # ── INFERENCE PHASE: Anomaly score prediction ─────────────────
+            t_inference_start = time.perf_counter()
             for i, PatchCore in enumerate(PatchCore_list):
                 torch.cuda.empty_cache()
                 LOGGER.info(
@@ -133,6 +147,14 @@ def run(
                 )
                 aggregator["scores"].append(scores)
                 aggregator["segmentations"].append(segmentations)
+            t_inference_end = time.perf_counter()
+            n_test = len(dataloaders["testing"].dataset)
+            inference_time_s = t_inference_end - t_inference_start
+            inference_ms_per_img = (inference_time_s / max(n_test, 1)) * 1000
+            LOGGER.info(
+                f"[TIMING] Inference time: {inference_time_s:.2f}s "
+                f"({inference_ms_per_img:.1f} ms/img, n={n_test})"
+            )
 
             scores = np.array(aggregator["scores"])
             min_scores = scores.min(axis=-1).reshape(-1, 1)
@@ -238,45 +260,44 @@ def run(
                     "anomaly_pixel_recall": anomaly_pixel_recall,
                     "anomaly_pixel_f1": anomaly_pixel_f1,
                     "memory_bank_size": PatchCore_list[0].memory_bank_size if hasattr(PatchCore_list[0], 'memory_bank_size') else 0,
+                    "offline_time_s": round(offline_time_s, 2),
+                    "inference_time_s": round(inference_time_s, 2),
+                    "inference_ms_per_img": round(inference_ms_per_img, 2),
+                    "peak_vram_mb": round(peak_vram_mb, 1),
                 }
             )
 
             for key, item in result_collect[-1].items():
                 if key != "dataset_name":
                     LOGGER.info("{0}: {1:.4f}".format(key, item))
-            
-            # Phase 2.17 (Package B): Log to unified CSV
-            try:
-                import sys
-                sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-                from patchcore.logging_utils import append_to_all_results
-                
-                # Determine phase from log_group
-                phase_name = "unknown"
-                if "Phase2.15b_Step1" in run_save_path:
-                    phase_name = "2.15b_step1"
-                elif "Phase2.15b_Step2" in run_save_path:
-                    phase_name = "2.15b_step2"
-                elif "Phase2.17_Postproc" in run_save_path:
-                    phase_name = "2.17_postprocess"
-                
-                append_to_all_results(
-                    phase=phase_name,
-                    class_name=dataset_name.replace("mvtec_", ""),
-                    backbone=backbone_names[0] if backbone_names else "wideresnet50",
-                    k_config=str(multiscale_knn) if multiscale_knn else "1",
-                    d2_mode="auto",  # Will be determined by sampler
-                    d2_starting_points=10,  # Default
-                    d2_exponent=2.0,  # Default
-                    p=0.10,  # Approximate
-                    tau=0.01,  # Will vary by class
-                    postprocess=postprocess if 'postprocess' in locals() else 'none',
-                    pixel_ap=full_pixel_ap,
-                    image_auroc=auroc,
-                    pixel_auroc=full_pixel_auroc
+
+            # ── Append timing row to timing_results_ccifps.csv ─────────────
+            _repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            timing_csv = os.path.join(_repo_root, "timing_results_ccifps.csv")
+            file_exists = os.path.isfile(timing_csv)
+            with open(timing_csv, "a", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "Method", "Class",
+                        "Offline Time(s)", "Inference(ms)", "Peak VRAM(MB)",
+                        "Bank Size", "Pixel AP", "Pixel F1",
+                    ],
                 )
-            except Exception as e:
-                LOGGER.debug(f"Failed to log to unified CSV: {e}")
+                if not file_exists:
+                    writer.writeheader()
+                bank_size = PatchCore_list[0].memory_bank_size if hasattr(PatchCore_list[0], 'memory_bank_size') else 0
+                writer.writerow({
+                    "Method": log_group,
+                    "Class": dataset_name.replace("mvtec_", ""),
+                    "Offline Time(s)": round(offline_time_s, 2),
+                    "Inference(ms)": round(inference_ms_per_img, 2),
+                    "Peak VRAM(MB)": round(peak_vram_mb, 1),
+                    "Bank Size": int(bank_size),
+                    "Pixel AP": round(full_pixel_ap, 4),
+                    "Pixel F1": round(full_pixel_f1, 4),
+                })
+            LOGGER.info(f"[TIMING] Saved to {timing_csv}")
 
             # (Optional) Store PatchCore model for later re-use.
             # SAVE all patchcores only if mean_threshold is passed?
@@ -309,6 +330,9 @@ def run(
         "Anomaly Pixel Recall",
         "Anomaly Pixel F1",
         "Memory Bank Size",
+        "Offline Time (s)",
+        "Inference Time (s)",
+        "Inference (ms/img)",
     ]
     result_dataset_names = [results["dataset_name"] for results in result_collect]
     result_scores = [
@@ -325,6 +349,9 @@ def run(
             results["anomaly_pixel_recall"],
             results["anomaly_pixel_f1"],
             results.get("memory_bank_size", 0),
+            results.get("offline_time_s", 0),
+            results.get("inference_time_s", 0),
+            results.get("inference_ms_per_img", 0),
         ]
         for results in result_collect
     ]
@@ -462,7 +489,14 @@ def patch_core(
     show_default=True,
     help="Sampling strategy for CC-IFPS: 'greedy' or 'd2'",
 )
-def sampler(name, percentage, tau, max_memory_size, use_hybrid, sampling_type):
+@click.option(
+    "--density_weight",
+    type=float,
+    default=0.0,
+    show_default=True,
+    help="Phase 2.25: Density weight for sampling (encourages dense region selection)",
+)
+def sampler(name, percentage, tau, max_memory_size, use_hybrid, sampling_type, density_weight):
     """
     Sampler factory.
 
@@ -490,7 +524,7 @@ def sampler(name, percentage, tau, max_memory_size, use_hybrid, sampling_type):
                 f"class={class_name}, tau={tau}, budget={max_memory_size}, "
                 f"hybrid={use_hybrid}, sampling_type={sampling_type}"
             )
-            return patchcore.sampler.ClassConditionedIrredundantSampler(
+            sampler_instance = patchcore.sampler.ClassConditionedIrredundantSampler(
                 device=device,
                 tau=tau,
                 max_memory_size=max_memory_size,
@@ -507,6 +541,10 @@ def sampler(name, percentage, tau, max_memory_size, use_hybrid, sampling_type):
                 class_name=class_name,
                 sampling_type=sampling_type,
             )
+            if density_weight > 0:
+                sampler_instance.class_density_weights[class_name] = density_weight
+                LOGGER.info(f"Density-Aware Sampling: {class_name} weight set to {density_weight}")
+            return sampler_instance
 
     return ("get_sampler", get_sampler)
 

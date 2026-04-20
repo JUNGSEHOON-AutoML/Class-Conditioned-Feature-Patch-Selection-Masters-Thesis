@@ -1,11 +1,18 @@
 import abc
-from typing import Union, Tuple
+from typing import Union, Tuple, Optional
 import logging
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 import tqdm
+
+# sklearn is optional — only required for PCA whitening
+try:
+    from sklearn.decomposition import PCA as SklearnPCA
+    _SKLEARN_AVAILABLE = True
+except ImportError:
+    _SKLEARN_AVAILABLE = False
 
 LOGGER = logging.getLogger(__name__)
 
@@ -514,7 +521,7 @@ class ClassConditionedIrredundantSampler:
     def __init__(
         self,
         device: torch.device,
-        tau: float = 0.1,
+        tau: Union[float, str] = 0.1,
         max_memory_size: int = None,
         percentage: float = None,
         use_d2_seeding: bool = True,
@@ -528,12 +535,16 @@ class ClassConditionedIrredundantSampler:
         class_name: str = None,
         sampling_type: str = 'greedy',
         dimension_to_project_features_to: int = 128,
+        use_pca_whitening: bool = False,
+        pca_components: int = 128,
     ):
         """
         Args:
             device: torch device for computation
-            tau: Threshold for irredundant filtering (cosine distance)
-                 Higher τ = more strict filtering = smaller memory
+            tau: Threshold for irredundant filtering (cosine distance).
+                 Pass 'auto' to estimate tau automatically from the NN distance
+                 knee-point: τ_auto ≈ knee(sort(min_{m≠f} d_cos(f, m))).
+                 Higher τ = more strict filtering = smaller memory.
             max_memory_size: Maximum number of patches to keep (budget B)
                            If None, uses percentage * total_features
             percentage: Fallback percentage if max_memory_size is None
@@ -548,9 +559,14 @@ class ClassConditionedIrredundantSampler:
             class_name: Class name for class-conditional τ scheduling (Phase 2)
             sampling_type: 'greedy' (deterministic) or 'd2' (probabilistic) for Coreset (Phase 2.11)
             dimension_to_project_features_to: Dimension for feature projection
+            use_pca_whitening: Apply PCA whitening to features before sampling.
+                               Decorrelates dimensions → increases effective cosine distance
+                               → improves τ-filtering separation for dense texture classes.
+            pca_components: Number of PCA components to keep (128 or 256 recommended).
         """
         self.device = device
-        self.tau = tau
+        self.tau = tau  # May be float or 'auto'; resolved in run()
+        self._tau_auto_resolved = None  # Cache for auto-estimated tau
         self.max_memory_size = max_memory_size
         self.d2_starting_points = d2_starting_points
         self.d2_exponent = d2_exponent
@@ -564,6 +580,19 @@ class ClassConditionedIrredundantSampler:
         self.class_name = class_name
         self.sampling_type = sampling_type
         self.dimension_to_project_features_to = dimension_to_project_features_to
+        self.use_pca_whitening = use_pca_whitening
+        self.pca_components = pca_components
+        self._pca_model = None  # Fitted sklearn PCA model (stored for inference reuse)
+
+        # Phase 2.25: Class-Adaptive Density Weights (Restored for Sampling Optimization)
+        # Higher density weight helps in selecting patches from dense regions (irredundant but potentially informative)
+        self.class_density_weights = {
+            'cable': 0.15,      # 20% -> 35%+ gain targets
+            'hazelnut': 0.10,
+            'transistor': 0.10,
+            'screw': 0.05,
+            'toothbrush': 0.05,
+        }
         
         # Clean Algorithm 1: No class-specific overrides (Previously)
         # Phase 2.26: Class-Adaptive D2 Exponents (Restored for Optimization)
@@ -597,11 +626,264 @@ class ClassConditionedIrredundantSampler:
         else:
             self.d2_exponent = d2_exponent
 
+        # Phase 2.26: Class-Adaptive Hybrid Ratio table
+        # (Stage1_ratio, Stage2_ratio) — Stage1 = Coreset budget fraction
+        self.class_hybrid_ratios = {
+            # Texture — τ-filtering 효과적 → Stage2 비율 높임
+            'grid':     (0.60, 0.40),
+            'tile':     (0.60, 0.40),
+            'carpet':   (0.65, 0.35),
+            'leather':  (0.65, 0.35),
+            'wood':     (0.70, 0.30),
+            'zipper':   (0.70, 0.30),
+            # Structural — Coreset 중심
+            'transistor': (0.70, 0.30),  # 85→70 (low utilization class)
+            'metal_nut':  (0.85, 0.15),
+            'pill':       (0.85, 0.15),
+            'bottle':     (0.85, 0.15),
+            # Fine-grained — 균형
+            'screw':      (0.75, 0.25),
+            'toothbrush': (0.75, 0.25),
+            'hazelnut':   (0.65, 0.35),  # 80→65 (low utilization class)
+            'cable':      (0.65, 0.35),  # 80→65 (low utilization class)
+            'capsule':    (0.80, 0.20),
+        }
+
         LOGGER.info(
             f"ClassConditionedIrredundantSampler initialized (Algorithm 1 + Adaptive D2): "
             f"tau={tau}, max_memory_size={max_memory_size}, "
-            f"use_hybrid={use_hybrid}, class_name={class_name}, d2_exponent={self.d2_exponent}"
+            f"use_hybrid={use_hybrid}, class_name={class_name}, d2_exponent={self.d2_exponent}, "
+            f"use_pca_whitening={use_pca_whitening}(components={pca_components})"
         )
+
+    # =========================================================================
+    # NEW: Adaptive τ Auto-Estimation
+    # =========================================================================
+
+    def estimate_tau_auto(
+        self,
+        features: torch.Tensor,
+        sample_size: int = 5000,
+        percentile: float = 50.0,
+        tau_min: float = 0.005,
+        tau_max: float = 0.040,
+    ) -> float:
+        """
+        Estimate irredundancy threshold τ automatically from the NN distance
+        distribution of the feature bank.
+
+        Algorithm (percentile-based, v2):
+            τ_auto = clamp(P_{percentile}(1-NN cosine distances), tau_min, tau_max)
+
+        The previous 2nd-derivative knee method always peaked at the
+        distribution tail (idx ≈ N), making it degenerate for smooth
+        distributions. The median (P50) NN distance is a robust proxy
+        for feature density and better correlates with the optimal τ.
+
+        Args:
+            features:    [N x D] tensor (raw or L2-normalised, on any device).
+            sample_size: Number of patches to sub-sample for estimation.
+            percentile:  Which percentile of NN distances to use as τ (default: 50).
+            tau_min:     Lower clamp bound (default 0.005).
+            tau_max:     Upper clamp bound (default 0.040).
+
+        Returns:
+            Estimated τ as a float.
+        """
+        N = len(features)
+        # Work on CPU with float32 to avoid OOM on large banks
+        feats = features.float().cpu()
+        feats_norm = F.normalize(feats, p=2, dim=1)  # L2-normalise
+
+        # Sub-sample
+        if N > sample_size:
+            idx = torch.randperm(N)[:sample_size]
+            feats_norm = feats_norm[idx]
+
+        n = len(feats_norm)
+        nn_distances = torch.zeros(n)
+
+        # Compute 1-NN cosine distance in batches (avoid O(n²) memory)
+        batch_size = min(1000, n)
+        for start in range(0, n, batch_size):
+            end = min(start + batch_size, n)
+            batch = feats_norm[start:end]  # [B x D]
+            sim = torch.mm(batch, feats_norm.T)  # [B x n]
+            for bi, gi in enumerate(range(start, end)):
+                sim[bi, gi] = -float('inf')  # exclude self
+            cos_dist = 1.0 - sim
+            nn_distances[start:end] = torch.min(cos_dist, dim=1).values
+
+        # ── Percentile-based estimation ───────────────────────────────────────
+        p25 = float(torch.quantile(nn_distances, 0.25).item())
+        p50 = float(torch.quantile(nn_distances, 0.50).item())
+        p75 = float(torch.quantile(nn_distances, 0.75).item())
+        p95 = float(torch.quantile(nn_distances, 0.95).item())
+
+        LOGGER.info(
+            f"[τ_auto debug] NN dist percentiles: "
+            f"25%={p25:.4f}  50%={p50:.4f}  75%={p75:.4f}  95%={p95:.4f}"
+        )
+
+        tau_raw = float(torch.quantile(nn_distances, percentile / 100.0).item())
+        tau_est = max(tau_min, min(tau_max, tau_raw))
+
+        LOGGER.info(
+            f"[τ_auto] class={self.class_name}: "
+            f"P{percentile:.0f}={tau_raw:.4f} → clamped={tau_est:.4f} "
+            f"(range=[{tau_min}, {tau_max}])"
+        )
+        return tau_est
+
+    # =========================================================================
+    # NEW: Memory Bank Quality Score (MBQS)
+    # =========================================================================
+
+    def evaluate_memory_quality(
+        self,
+        memory: torch.Tensor,
+        full_features: torch.Tensor,
+        pair_sample: int = 5000,
+    ) -> float:
+        """
+        Compute the Memory Bank Quality Score (MBQS) for a given memory bank.
+
+        MBQS = Coverage × Dispersion / (1 + Redundancy)
+
+        Definitions:
+          Coverage   = fraction of full_features whose nearest memory patch
+                       is within ε = median(memory NN distances).
+          Dispersion = mean pairwise cosine distance within memory
+                       (estimated from `pair_sample` random pairs).
+          Redundancy = fraction of random pair_sample pairs in memory
+                       that have cosine distance < τ/2.
+
+        Args:
+            memory: [M x D] tensor — the constructed memory bank.
+            full_features: [N x D] tensor — all training features.
+            pair_sample: Number of random pairs used for Dispersion and
+                         Redundancy estimation.
+
+        Returns:
+            MBQS as a float (higher is better).
+        """
+        # Work on CPU with float32
+        mem  = F.normalize(memory.float().cpu(), p=2, dim=1)  # [M x D]
+        full = F.normalize(full_features.float().cpu(), p=2, dim=1)  # [N x D]
+        M = len(mem)
+        N = len(full)
+
+        # --- ε = median NN distance within memory ---
+        batch = min(1000, M)
+        mem_nn_dists = []
+        for s in range(0, M, batch):
+            e = min(s + batch, M)
+            b = mem[s:e]  # [b x D]
+            sim = torch.mm(b, mem.T)  # [b x M]
+            for bi, gi in enumerate(range(s, e)):
+                sim[bi, gi] = -float('inf')
+            d = 1.0 - sim
+            mem_nn_dists.append(torch.min(d, dim=1).values)
+        mem_nn_dists = torch.cat(mem_nn_dists)
+        epsilon = float(torch.median(mem_nn_dists).item())
+
+        # --- Coverage: fraction of full_features within ε of memory ---
+        covered = 0
+        batch_n = min(2000, N)
+        sample_full_idx = torch.randperm(N)[:min(N, 10000)]
+        sample_full = full[sample_full_idx]
+        for s in range(0, len(sample_full), batch_n):
+            e = min(s + batch_n, len(sample_full))
+            b = sample_full[s:e]  # [b x D]
+            sim = torch.mm(b, mem.T)  # [b x M]
+            min_dist = (1.0 - torch.max(sim, dim=1).values)  # cosine dist to nearest memory
+            covered += int((min_dist <= epsilon).sum().item())
+        coverage = covered / len(sample_full) if len(sample_full) > 0 else 0.0
+
+        # --- Dispersion & Redundancy from random pairs in memory ---
+        n_pairs = min(pair_sample, M * (M - 1) // 2)
+        idx_a = torch.randint(0, M, (n_pairs,))
+        idx_b = torch.randint(0, M, (n_pairs,))
+        # Avoid self-pairs
+        mask = idx_a != idx_b
+        idx_a, idx_b = idx_a[mask], idx_b[mask]
+        if len(idx_a) == 0:
+            dispersion = 0.0
+            redundancy = 0.0
+        else:
+            pair_cos_sim = (mem[idx_a] * mem[idx_b]).sum(dim=1)  # dot after L2-norm
+            pair_cos_dist = 1.0 - pair_cos_sim
+            dispersion = float(pair_cos_dist.mean().item())
+            tau_val = self._tau_auto_resolved if self._tau_auto_resolved is not None else (
+                self.tau if isinstance(self.tau, float) else 0.02
+            )
+            redundancy = float((pair_cos_dist < tau_val / 2.0).float().mean().item())
+
+        # Phase 2.27: MBQS_v2 = Coverage^2 * Dispersion / (1 + Redundancy)
+        # alpha=2, beta=1 to favor coverage which correlates better with Pixel AP.
+        # Plus a penalty for very small bank sizes (< 1000).
+        mbqs = (coverage**2 * dispersion) / (1.0 + redundancy)
+        
+        # Small bank size penalty
+        if M < 1000:
+            mbqs *= (M / 1000.0)
+
+        LOGGER.info(
+            f"[MBQS] class={self.class_name}: "
+            f"coverage={coverage:.3f}, dispersion={dispersion:.4f}, "
+            f"redundancy={redundancy:.4f}, size_penalty={min(1.0, M/1000.0):.2f} → MBQS={mbqs:.4f}"
+        )
+        return mbqs
+
+    # =========================================================================
+    # NEW: PCA Whitening
+    # =========================================================================
+
+    def apply_pca_whitening(
+        self,
+        features: torch.Tensor,
+        n_components: Optional[int] = None,
+    ) -> torch.Tensor:
+        """
+        Apply PCA whitening to decorrelate feature dimensions.
+
+        Effect: correlated WideResNet50 feature dimensions are removed →
+        effective cosine distances between patches increase → τ-filtering
+        becomes more discriminative for dense-texture classes (carpet, grid).
+
+        Fits a sklearn PCA model on the first call and reuses it for
+        subsequent calls (e.g., during inference).
+
+        Args:
+            features: [N x D] tensor.
+            n_components: PCA components to keep. Defaults to self.pca_components.
+
+        Returns:
+            Whitened features as a [N x n_components] torch.Tensor.
+
+        Raises:
+            RuntimeError if sklearn is not installed.
+        """
+        if not _SKLEARN_AVAILABLE:
+            raise RuntimeError(
+                "sklearn is required for PCA whitening: `pip install scikit-learn`"
+            )
+        n_components = n_components if n_components is not None else self.pca_components
+
+        feats_np = features.float().cpu().numpy()
+
+        if self._pca_model is None:
+            LOGGER.info(
+                f"[PCA] Fitting PCA(n_components={n_components}, whiten=True) "
+                f"on {feats_np.shape[0]} features of dim {feats_np.shape[1]}"
+            )
+            self._pca_model = SklearnPCA(n_components=n_components, whiten=True)
+            self._pca_model.fit(feats_np)
+            explained = self._pca_model.explained_variance_ratio_.sum()
+            LOGGER.info(f"[PCA] Explained variance ratio (top-{n_components}): {explained:.3f}")
+
+        whitened = self._pca_model.transform(feats_np)
+        return torch.from_numpy(whitened).float()
     
     def run(
         self, features: Union[torch.Tensor, np.ndarray]
@@ -625,9 +907,25 @@ class ClassConditionedIrredundantSampler:
             features = torch.from_numpy(features)
         else:
             features_device = features.device
-        
+
         features = features.to(self.device)
-        
+
+        # ── PCA Whitening (optional pre-processing) ───────────────────────
+        if self.use_pca_whitening:
+            features_whitened = self.apply_pca_whitening(features, n_components=self.pca_components)
+            features = features_whitened.to(self.device)
+            LOGGER.info(f"[PCA] Features whitened: {features.shape}")
+
+        # ── Adaptive τ: estimate from feature distribution if tau='auto' ──
+        if isinstance(self.tau, str) and self.tau == 'auto':
+            estimated = self.estimate_tau_auto(features)
+            self._tau_auto_resolved = estimated
+            # Temporarily set self.tau so downstream methods use the real value
+            self.tau = estimated
+            LOGGER.info(f"[τ_auto] Resolved τ = {self.tau:.4f} for class={self.class_name}")
+        else:
+            self._tau_auto_resolved = float(self.tau)
+
         # Determine budget
         if self.max_memory_size is None:
             if self.percentage is not None:
@@ -636,7 +934,7 @@ class ClassConditionedIrredundantSampler:
                 budget = len(features)  # No budget limit
         else:
             budget = self.max_memory_size
-        
+
         LOGGER.info(
             f"Starting CC-IFPS: {len(features)} patches, budget={budget}, tau={self.tau}"
         )
@@ -658,7 +956,9 @@ class ClassConditionedIrredundantSampler:
             # Budget management
             if len(irredundant_features) > budget:
                 if self.use_d2_seeding:
-                    final_indices, final_weights = self._d2_seeding(irredundant_features, budget)
+                    final_indices, final_weights = self._d2_seeding(
+                        irredundant_features, budget, class_name=self.class_name
+                    )
                 else:
                     final_indices = np.random.choice(
                         len(irredundant_features), budget, replace=False
@@ -1074,174 +1374,187 @@ class ClassConditionedIrredundantSampler:
     
     def _hybrid_sampling(self, features: torch.Tensor, budget: int, sampling_type: str = 'greedy') -> Tuple[torch.Tensor, np.ndarray]:
         """
-        PROPOSED METHOD: Class-Conditioned Irredundant Feature Patch Selection.
-        Implements Algorithm 1 from the paper strictly.
-        
-        Core Logic (논문 Algorithm 1):
-        - Iteratively select the farthest feature (Greedy Coreset strategy).
-        - STOP or SKIP if the distance to the nearest neighbor is <= τ.
-        - Uses 'self.tau' as a fixed constant (No adaptive scheduling).
-        - No forced ratio between stages - τ naturally determines the selection.
-        
-        핵심 변경사항:
-        - 이전: 2-Stage 비율 강제 (70% Coreset + 30% τ-filtering)
-        - 현재: Single-pass with 즉시 τ-check (논문 Algorithm 1)
-        - Budget은 상한선으로만 사용, τ에 의해 자연스럽게 결정됨
-        
+        Hybrid Sampling: Two-Stage (Coreset + τ-filtering)
+        Restored from thesis implementation (Phase 2.26).
+
+        Stage 1: Coreset (Greedy or D²) → Coverage 최적화 (70% of budget)
+        Stage 2: Sequential τ-filtering → Redundancy 제거 (remaining 30%)
+
+        τ에 의해 실제 bank size가 budget보다 훨씬 작아짐 (논문 평균 13K).
+
         Args:
             features: [N x D] feature tensor
-            budget: Total budget (B) - upper bound only
-            sampling_type: 'greedy' (deterministic) or 'd2' (probabilistic, not used in Algorithm 1)
-            
+            budget: Total budget (B), used as hard upper bound
+            sampling_type: 'greedy' or 'd2'
+
         Returns:
-            Final sampled features [<=B x D]
+            (final_features [M x D], weights [M])
         """
         N = len(features)
-        
-        # Algorithm 1: Single-pass with immediate τ-check
-        # No forced stage ratios - τ naturally determines the selection
-        LOGGER.info(f"Algorithm 1 Hybrid Sampling: tau={self.tau:.4f}, budget={budget} (upper bound)")
-        
-        # 1. Random Projection for efficiency (if needed)
-        if self.dimension_to_project_features_to < features.shape[1]:
-            mapper = torch.nn.Linear(
-                features.shape[1], 
-                self.dimension_to_project_features_to, 
-                bias=False
-            ).to(self.device)
-            with torch.no_grad():
-                reduced_features = mapper(features)
+
+        # Class-Adaptive Hybrid Ratio
+        if self.class_name and hasattr(self, 'class_hybrid_ratios') and self.class_name in self.class_hybrid_ratios:
+            stage1_ratio, _ = self.class_hybrid_ratios[self.class_name]
+            LOGGER.info(f"Hybrid: {self.class_name} → Stage1={stage1_ratio*100:.0f}%")
         else:
-            reduced_features = features
-        
-        # Ensure features are L2 normalized for cosine distance calculation
-        features_norm = F.normalize(features, p=2, dim=1)
-        reduced_features_norm = F.normalize(reduced_features, p=2, dim=1)
-        
-        # Start with 1 random point (or farthest from center for determinism)
-        # Using farthest from center for better initialization
-        center = torch.mean(features_norm, dim=0, keepdim=True)
-        center_norm = F.normalize(center, p=2, dim=1)
-        cos_sim_to_center = torch.mm(features_norm, center_norm.T).squeeze()
-        cos_dist_to_center = 1.0 - cos_sim_to_center
-        current_selection_idx = torch.argmax(cos_dist_to_center).item()
-        
-        selected_indices = [current_selection_idx]
-        selected_weights = [cos_dist_to_center[current_selection_idx].item()]
-        
-        # Calculate threshold in terms of Squared Euclidean Distance
-        # Note: Features are L2 normalized, so:
-        # ||a-b||² = ||a||² + ||b||² - 2a.b = 2 - 2*cos(θ) = 2*(1-cos(θ))
-        # Cosine Distance = 1 - cos(θ) = (Euclidean²) / 2
-        # If paper condition is: CosineDist > τ
-        # Then: (Euclidean²) / 2 > τ  =>  Euclidean² > 2 * τ
-        threshold_sq = 2.0 * self.tau
-        
-        # Helper function to compute squared Euclidean distance for L2-normalized features
-        def compute_squared_euclidean_dist(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-            """Compute squared Euclidean distance for L2-normalized features.
-            For L2-normalized vectors: ||a-b||² = 2 - 2*a·b = 2*(1-cos(θ))
-            """
-            # Direct computation: squared distance = 2 - 2*dot_product
-            # For batch computation: a [N x D], b [M x D] -> [N x M]
-            dot_product = torch.mm(a, b.T)  # [N x M]
-            squared_dist = 2.0 - 2.0 * dot_product  # [N x M]
-            return squared_dist.clamp(min=0.0)
-        
-        # Initialize min_distances (Squared Euclidean distance from all points to the first selected point)
-        dist_to_first = compute_squared_euclidean_dist(
-            reduced_features_norm, 
-            reduced_features_norm[current_selection_idx:current_selection_idx+1]
-        ).squeeze()  # [N]
-        
-        min_distances = dist_to_first
-        
-        # Budget constraint (Upper bound)
-        max_patches = budget if budget > 0 else int(N * (self.percentage if self.percentage else 0.1))
-        
-        # 2. Iterative Selection with Irredundancy Check (Algorithm 1)
-        # We loop until we fill the budget OR we run out of diverse features
-        
-        # Create a progress bar
-        pbar = tqdm.tqdm(total=max_patches, desc=f"Algorithm 1 Hybrid (tau={self.tau:.4f})")
-        pbar.update(1)  # Count the first point
-        
-        with torch.no_grad():
-            for _ in range(max_patches - 1):
-                # Current distance to nearest neighbour for all candidates.
-                max_min_dist = min_distances.max()
-                
-                # --- STRICT ALGORITHM 1 CHECK ---
-                # If the *farthest* candidate is already closer than the threshold,
-                # then ALL candidates are within τ → 더 이상 새로운 정보를 주지 못하므로 중단.
-                if max_min_dist < threshold_sq:
-                    LOGGER.info(
-                        f"Early stopping: max_min_dist ({max_min_dist:.6f}) < "
-                        f"threshold ({threshold_sq:.6f})"
-                    )
-                    break
-                
-                # --- Selection Strategy: greedy vs d2 ---
-                if sampling_type == "d2":
-                    # Probabilistic D²-style sampling:
-                    # 다음 후보를 min_distances^exponent 에 비례해서 뽑는다.
-                    # D² sampling의 핵심: 거리의 제곱에 비례 → diversity 강화
-                    # Phase 2.26: Use adaptive exponent
-                    squared_distances = min_distances ** self.d2_exponent
-                    total_sq = float(squared_distances.sum())
-                    if total_sq <= 0.0:
-                        # 모든 거리가 0이면 더 이상 선택할 의미가 없음.
-                        break
-                    probs = (squared_distances / total_sq).clamp(min=0.0)
-                    best_candidate_idx = torch.multinomial(probs, 1).item()
-                else:
-                    # Greedy: 가장 멀리 있는 점 선택 (기존 Algorithm 1 동작)
-                    best_candidate_idx = torch.argmax(min_distances).item()
-                
-                # Add to memory
-                selected_indices.append(best_candidate_idx)
-                selected_weights.append(min_distances[best_candidate_idx].item())
-                
-                # Update distances: New dist = min(old_dist, dist_to_newly_selected)
-                # Use squared Euclidean distance
-                dist_to_new = compute_squared_euclidean_dist(
-                    reduced_features_norm, 
-                    reduced_features_norm[best_candidate_idx:best_candidate_idx+1]
-                ).squeeze()  # [N]
-                
-                min_distances = torch.minimum(min_distances, dist_to_new)
-                pbar.update(1)
-        
-        pbar.close()
-        
-        # Return features from original feature space (not reduced)
-        final_features = features[selected_indices]
-        
+            stage1_ratio = 0.70
+            LOGGER.info(f"Hybrid: {self.class_name or 'unknown'} (default) → Stage1=70%, Stage2=30%")
+
+        # ── Stage 1: Coreset ──────────────────────────────────────────────────
+        stage1_budget = int(budget * stage1_ratio)
+
+        if stage1_budget >= N:
+            LOGGER.warning(f"Stage1 budget ({stage1_budget}) >= N ({N}). Using all features.")
+            stage1_features = features
+        else:
+            if sampling_type == 'd2':
+                LOGGER.info(f"Hybrid Stage 1: Probabilistic D² Coreset ({stage1_budget} patches)")
+                d2_exp       = self.class_d2_exponents.get(self.class_name, self.d2_exponent) \
+                               if (self.class_name and hasattr(self, 'class_d2_exponents')) else self.d2_exponent
+                starting_pts = self.class_starting_points.get(self.class_name, self.d2_starting_points) \
+                               if (self.class_name and hasattr(self, 'class_starting_points')) else self.d2_starting_points
+                density_wt   = self.class_density_weights.get(self.class_name, 0.0) \
+                               if (self.class_name and hasattr(self, 'class_density_weights')) else 0.0
+
+                coreset_sampler = ProbabilisticCoresetSampler(
+                    percentage=stage1_budget / N,
+                    device=self.device,
+                    number_of_starting_points=starting_pts,
+                    dimension_to_project_features_to=self.dimension_to_project_features_to,
+                    d2_exponent=d2_exp,
+                    density_weight=density_wt,
+                )
+            else:
+                LOGGER.info(f"Hybrid Stage 1: Approximate Greedy Coreset ({stage1_budget} patches)")
+                coreset_sampler = ApproximateGreedyCoresetSampler(
+                    percentage=stage1_budget / N,
+                    device=self.device,
+                    dimension_to_project_features_to=self.dimension_to_project_features_to,
+                )
+
+            stage1_features = coreset_sampler.run(features)
+
         LOGGER.info(
-            f"Algorithm 1 Hybrid Sampling complete: "
-            f"Selected {len(final_features)} / {N} features "
-            f"(tau={self.tau:.4f}, budget={budget}, utilization={100*len(final_features)/budget:.1f}%)"
+            f"Stage 1 complete: {len(stage1_features)} patches "
+            f"({100*len(stage1_features)/N:.1f}% of original)"
         )
-        
-        # Phase 2.17 (Package D): Compute memory bank statistics
-        try:
-            compute_memory_bank_stats(
-                features=final_features,
-                class_name=self.class_name or "unknown",
-                phase="algorithm1_hybrid",
-                backbone="wideresnet50",
-                k_config="auto",
-                d2_mode=sampling_type,
-                p=len(final_features) / N,
-                tau=self.tau,
-                random_fallbacks=0,
-                rejected_by_tau=0
-            )
-        except Exception as e:
-            LOGGER.debug(f"Failed to compute memory bank stats: {e}")
-        
-        return final_features, np.array(selected_weights)
-    
+
+        # ── Stage 2: Sequential τ-filtering ──────────────────────────────────
+        stage2_budget = budget - len(stage1_features)
+
+        # Class-conditional τ multiplier
+        tau_base = self.tau
+        if self.class_name and hasattr(self, 'class_tau_multipliers') \
+                and self.class_name in self.class_tau_multipliers:
+            tau_multiplier = self.class_tau_multipliers[self.class_name]
+            tau_base = self.tau * tau_multiplier
+            LOGGER.info(f"Class-conditional τ: {self.class_name} → τ={tau_base:.4f} (×{tau_multiplier})")
+
+        LOGGER.info(f"Hybrid Stage 2: Sequential τ-filtering (budget={stage2_budget}, τ={tau_base:.4f})")
+
+        # Normalize for cosine distance
+        features_norm = F.normalize(stage1_features, p=2, dim=1)
+
+        # Multi-scale density adaptive τ (optional)
+        adaptive_tau = None
+        if hasattr(self, 'use_multiscale_density') and self.use_multiscale_density:
+            LOGGER.info("Computing multi-scale density for adaptive τ...")
+            density_scores = self._compute_multiscale_density(features_norm)
+            tau_min_val = tau_base * 0.5
+            tau_max_val = tau_base * 1.5
+            adaptive_tau = tau_min_val + density_scores * (tau_max_val - tau_min_val)
+            LOGGER.info(f"Adaptive τ range: [{tau_min_val:.4f}, {tau_max_val:.4f}]")
+
+        # Random shuffle to prevent data-order bias
+        perm = torch.randperm(len(stage1_features), device=features_norm.device)
+        features_norm_shuffled = features_norm[perm]
+        adaptive_tau_shuffled = adaptive_tau[perm] if adaptive_tau is not None else None
+
+        # First patch: farthest from centroid (deterministic)
+        center = torch.mean(features_norm_shuffled, dim=0, keepdim=True)
+        center_norm = F.normalize(center, p=2, dim=1)
+        cos_dist_to_center = 1.0 - torch.mm(features_norm_shuffled, center_norm.T).squeeze()
+        first_idx = torch.argmax(cos_dist_to_center).item()
+        selected_indices_shuffled = [first_idx]
+
+        # Sequential τ-filtering with Hierarchical τ + Adaptive τ (v2.29)
+        tau_current = tau_base  # mutable copy for adaptive adjustment
+        with torch.no_grad():
+            with tqdm.tqdm(total=len(stage1_features)-1, desc="Hybrid Stage 2: τ-filtering") as pbar:
+                for i in range(len(stage1_features)):
+                    if i == first_idx:
+                        continue
+                    curr = features_norm_shuffled[i:i+1]
+                    sel  = features_norm_shuffled[selected_indices_shuffled]
+                    min_distance = torch.min(1.0 - torch.mm(curr, sel.T)).item()
+
+                    # ── Hierarchical τ Scheduling ──────────────────────
+                    # Relax τ progressively as Stage 2 progresses
+                    accepted_count = len(selected_indices_shuffled)
+                    progress = accepted_count / max(stage2_budget, 1)
+                    if progress < 0.5:
+                        tau_factor = 1.0    # first 50%: strict
+                    elif progress < 0.8:
+                        tau_factor = 0.85   # next 30%: moderate relaxation
+                    else:
+                        tau_factor = 0.70   # last 20%: aggressive relaxation
+
+                    tau_thr = adaptive_tau_shuffled[i].item() \
+                              if adaptive_tau_shuffled is not None else (tau_current * tau_factor)
+
+                    if min_distance > tau_thr:
+                        selected_indices_shuffled.append(i)
+
+                    pbar.update(1)
+
+                    # ── Adaptive τ Strengthening (every 500 patches) ──
+                    if (i + 1) % 500 == 0:
+                        current_util = len(selected_indices_shuffled) / max(stage2_budget, 1)
+                        expected_util = (i + 1) / len(stage1_features)
+                        pbar.set_postfix({
+                            "selected": len(selected_indices_shuffled),
+                            "util": f"{current_util:.1%}",
+                            "τ": f"{tau_current:.4f}",
+                        })
+                        # If actual utilization is far below expected → reduce τ
+                        if current_util < expected_util * 0.5:
+                            tau_current *= 0.88  # 12% reduction
+                            LOGGER.info(
+                                f"Adaptive τ: low util ({current_util:.1%} vs "
+                                f"expected {expected_util:.1%}), τ → {tau_current:.4f}"
+                            )
+
+                    # Hard budget cap
+                    if len(selected_indices_shuffled) >= stage2_budget:
+                        break
+
+        # Map back to original indices
+        original_indices = perm[selected_indices_shuffled].cpu().numpy()
+        stage2_features  = stage1_features[original_indices]
+
+        LOGGER.info(
+            f"Stage 2 complete: {len(stage2_features)} patches "
+            f"({100*len(stage2_features)/len(stage1_features):.1f}% of Stage 1)"
+        )
+
+        # Final budget guard (should rarely trigger)
+        if len(stage2_features) > budget:
+            LOGGER.info(f"Final budget trim: {len(stage2_features)} → {budget}")
+            rnd_idx = np.random.choice(len(stage2_features), budget, replace=False)
+            final_features = stage2_features[rnd_idx]
+        else:
+            final_features = stage2_features
+
+        LOGGER.info(
+            f"Hybrid sampling complete: {len(final_features)} patches "
+            f"(utilization={100*len(final_features)/budget:.1f}% of budget={budget})"
+        )
+
+        # Weights: distance-to-nearest-selected for each patch (proxy for importance)
+        weights = cos_dist_to_center[perm[selected_indices_shuffled[:len(final_features)]]].cpu().numpy()
+
+        return final_features, weights
+
     def _reverse_hybrid_sampling(self, features: torch.Tensor, budget: int) -> torch.Tensor:
         """
         Reverse Hybrid Sampling (Phase 2.3): τ-filtering → Greedy Coreset
@@ -1363,76 +1676,143 @@ class ClassConditionedIrredundantSampler:
         
         return final_features
 
-    def _d2_seeding(self, features: torch.Tensor, budget: int) -> Tuple[np.ndarray, np.ndarray]:
+    def _d2_seeding(
+        self,
+        features: torch.Tensor,
+        budget: int,
+        class_name: Optional[str] = None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Stage 2: D^2 seeding for budget management (cosine distance based).
-        
-        k-means++ style sampling:
-        1. Select first patch deterministically (farthest from center in cosine space)
-        2. For each subsequent patch:
-           - Compute D(z) = min cosine distance to already selected patches
-           - Sample deterministically: argmax(D(z)^2)
-        
+
+        Hybrid k-means++ style sampling with class-conditional randomness.
+        Depending on the class, selection is either fully probabilistic
+        (texture classes need high diversity) or deterministic (structural/
+        fine-grained classes need stability).
+
+        Selection modes:
+          randomness=1.0  → Pure k-means++: P(i) ∝ D^beta(i)  (texture)
+          randomness=0.0  → Pure Greedy:     argmax D^beta(i)  (structural)
+          0 < r < 1       → Hybrid: probabilistic with probability r
+
+        Class randomness table:
+          texture (carpet, grid, tile)              → 1.0 (full probabilistic)
+          structural (bottle, cable, zipper)        → 0.5
+          fine-grained (screw, capsule, hazelnut)  → 0.1
+          default (class_name=None)                → 0.0 (backward compat.)
+
+        Class D^beta exponents are sourced from the CLASS_D2_EXPONENTS table
+        defined in __init__.
+
+        Ablation experiment commands:
+        -----------------------------------------------------------------------
+        # capsule (fine-grained): compare deterministic vs hybrid-0.1
+        export PYTHONPATH=src
+        # Baseline (deterministic, current):
+        python auto_ccifps.py --class_name capsule --dataset_path data \\
+            --layers L2-3 --budget 70000 --seed 1 --gpu_id 0 \\
+            --results_path results/ablation_d2/capsule_det
+        # Hybrid 0.1 (after this patch):
+        python auto_ccifps.py --class_name capsule --dataset_path data \\
+            --layers L2-3 --budget 70000 --seed 1 --gpu_id 0 \\
+            --results_path results/ablation_d2/capsule_hybrid
+
+        # carpet (texture): compare deterministic vs hybrid-1.0
+        python auto_ccifps.py --class_name carpet --dataset_path data \\
+            --layers L2-3 --budget 70000 --seed 1 --gpu_id 0 \\
+            --results_path results/ablation_d2/carpet_det
+        python auto_ccifps.py --class_name carpet --dataset_path data \\
+            --layers L2-3 --budget 70000 --seed 1 --gpu_id 0 \\
+            --results_path results/ablation_d2/carpet_hybrid
+        -----------------------------------------------------------------------
+
         Args:
             features: [N x D] irredundant features
             budget: Target number of patches
-            
+            class_name: Optional class name for class-conditional randomness.
+                        If None, uses deterministic argmax (backward compat.).
+
         Returns:
-            Indices of selected patches
+            (selected_indices [budget], weights [budget])
         """
+        # ── Class-conditional randomness table ───────────────────────────────
+        CLASS_RANDOMNESS = {
+            # texture: benefit most from diversity → full probabilistic
+            'carpet': 1.0, 'grid': 1.0, 'tile': 1.0,
+            # structural: moderate randomness
+            'bottle': 0.5, 'cable': 0.5, 'zipper': 0.5,
+            # fine-grained: stable determinism preferred
+            'screw': 0.1, 'capsule': 0.1, 'hazelnut': 0.1,
+        }
+        # Class-conditional D^beta exponents (mirrors CLASS_D2_EXPONENTS in __init__)
+        CLASS_D2_EXPONENTS = {
+            'grid': 1.6, 'carpet': 1.7, 'tile': 1.6,
+            'leather': 1.5, 'wood': 1.7, 'zipper': 1.8,
+            'transistor': 2.0, 'metal_nut': 2.0, 'pill': 2.0, 'bottle': 2.0,
+            'screw': 1.4, 'hazelnut': 1.5, 'cable': 1.6,
+            'toothbrush': 1.3, 'capsule': 1.5,
+        }
+
+        randomness = CLASS_RANDOMNESS.get(class_name, 0.0) if class_name else 0.0
+        beta = CLASS_D2_EXPONENTS.get(class_name, 2.0) if class_name else 2.0
+
+        if class_name:
+            LOGGER.info(
+                f"[D2-seeding] class={class_name}: randomness={randomness}, beta={beta}"
+            )
+
         N = len(features)
         if budget >= N:
-            return np.arange(N)
-        
+            return np.arange(N), np.ones(N, dtype=np.float32)
+
         selected_indices = []
         remaining_indices = list(range(N))
-        
+
         # Normalize features for cosine distance
         features_norm = F.normalize(features, p=2, dim=1)
-        
-        # Select first patch deterministically: farthest from center in cosine space
-        center = torch.mean(features_norm, dim=0, keepdim=True)  # [1 x D]
+
+        # Select first patch deterministically: farthest from center
+        center = torch.mean(features_norm, dim=0, keepdim=True)
         center_norm = F.normalize(center, p=2, dim=1)
-        cos_sim_to_center = torch.mm(features_norm, center_norm.T).squeeze()  # [N]
-        cos_dist_to_center = 1.0 - cos_sim_to_center  # [N]
+        cos_dist_to_center = 1.0 - torch.mm(features_norm, center_norm.T).squeeze()
         first_idx = torch.argmax(cos_dist_to_center).item()
         selected_indices.append(first_idx)
         remaining_indices.remove(first_idx)
-        
+
         with torch.no_grad():
-            with tqdm.tqdm(total=budget-1, desc="D^2 seeding (cosine)") as pbar:
+            with tqdm.tqdm(total=budget - 1, desc=f"D^{beta} seeding (r={randomness:.1f})") as pbar:
                 for _ in range(budget - 1):
                     if len(remaining_indices) == 0:
                         break
-                    
-                    # Compute cosine distances from remaining patches to selected patches
-                    remaining_features_norm = features_norm[remaining_indices]  # [R x D]
-                    selected_features_norm = features_norm[selected_indices]  # [S x D]
-                    
-                    # Cosine similarity: [R x S]
+
+                    remaining_features_norm = features_norm[remaining_indices]   # [R x D]
+                    selected_features_norm = features_norm[selected_indices]     # [S x D]
+
                     cos_sim = torch.mm(remaining_features_norm, selected_features_norm.T)
-                    
-                    # Cosine distance: 1 - cos(remaining[i], selected[j])
                     distances = 1.0 - cos_sim  # [R x S]
-                    
-                    # Minimum distance for each remaining patch
                     min_distances = torch.min(distances, dim=1).values  # [R]
-                    
-                    # D^2 weighting
-                    d2_weights = min_distances ** 2
-                    
-                    # Deterministic selection: always pick the patch with maximum D^2
-                    # This reduces variance and improves reproducibility
-                    # while maintaining the k-means++ coverage guarantee
-                    sampled_idx = torch.argmax(d2_weights).item()
+
+                    # D^beta weighting
+                    d2_weights = torch.clamp(min_distances, min=1e-8) ** beta
+
+                    # Hybrid selection: probabilistic with probability `randomness`
+                    if randomness > 0.0 and np.random.rand() < randomness:
+                        probs = d2_weights / (d2_weights.sum() + 1e-10)
+                        probs_np = probs.cpu().numpy()
+                        probs_np = np.clip(probs_np, 0.0, 1.0)
+                        probs_np /= probs_np.sum()
+                        sampled_idx = int(np.random.choice(len(remaining_indices), p=probs_np))
+                    else:
+                        sampled_idx = int(torch.argmax(d2_weights).item())
+
                     selected_patch_idx = remaining_indices[sampled_idx]
-                    
                     selected_indices.append(selected_patch_idx)
                     remaining_indices.pop(sampled_idx)
-                    
                     pbar.update(1)
-        
-        return np.array(selected_indices)
+
+        indices = np.array(selected_indices)
+        weights = np.ones(len(indices), dtype=np.float32)
+        return indices, weights
 
 
 class RandomSampler(BaseSampler):

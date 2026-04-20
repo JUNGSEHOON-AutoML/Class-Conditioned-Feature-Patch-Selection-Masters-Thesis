@@ -1,0 +1,3 @@
+Row Names,Instance AUROC,Full Pixel AUROC,Full Pixel AP,Full Pixel Precision,Full Pixel Recall,Full Pixel F1,Anomaly Pixel AUROC,Anomaly Pixel AP,Anomaly Pixel Precision,Anomaly Pixel Recall,Anomaly Pixel F1,Memory Bank Size,Offline Time (s),Inference Time (s),Inference (ms/img)
+mvtec_wood,0.9974,0.9618,0.5437,0.5002,0.6228,0.5548,0.9516,0.545,0.5002,0.6228,0.5548,70000.0,88.14,368.85,4668.94
+Mean,0.9974,0.9618,0.5437,0.5002,0.6228,0.5548,0.9516,0.545,0.5002,0.6228,0.5548,70000.0,88.14,368.85,4668.94

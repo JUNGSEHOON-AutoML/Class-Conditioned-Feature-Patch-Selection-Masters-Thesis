@@ -1,0 +1,3 @@
+Row Names,Instance AUROC,Full Pixel AUROC,Full Pixel AP,Full Pixel Precision,Full Pixel Recall,Full Pixel F1,Anomaly Pixel AUROC,Anomaly Pixel AP,Anomaly Pixel Precision,Anomaly Pixel Recall,Anomaly Pixel F1,Memory Bank Size
+mvtec_grid,0.9841,0.9913,0.3993,0.3777,0.5466,0.4467,0.9884,0.3997,0.3777,0.5466,0.4467,70000.0
+Mean,0.9841,0.9913,0.3993,0.3777,0.5466,0.4467,0.9884,0.3997,0.3777,0.5466,0.4467,70000.0

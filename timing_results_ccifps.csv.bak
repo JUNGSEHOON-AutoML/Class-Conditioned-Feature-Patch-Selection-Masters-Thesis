@@ -1,0 +1,16 @@
+Method,Class,Offline Time(s),Inference(ms),Peak VRAM(MB),Pixel AP,Pixel F1
+Timing_CCIFPS_bottle,bottle,221.07,471.12,1656.5,0.7714,0.7539
+Timing_CCIFPS_cable,cable,210.62,489.91,1705.7,0.6459,0.6433
+Timing_CCIFPS_capsule,capsule,346.09,312.54,1584.0,0.4589,0.5259
+Timing_CCIFPS_carpet,carpet,1000.31,320.03,5063.9,0.6853,0.6677
+Timing_CCIFPS_grid,grid,712.7,1153.27,4792.1,0.395,0.4404
+Timing_CCIFPS_hazelnut,hazelnut,269.86,1686.71,5860.5,0.5706,0.6224
+Timing_CCIFPS_leather,leather,178.48,633.23,3917.6,0.5427,0.5348
+Timing_CCIFPS_metal_nut,metal_nut,210.88,1491.47,3696.6,0.9002,0.8783
+Timing_CCIFPS_pill,pill,139.65,1222.04,4096.6,0.7482,0.6872
+Timing_CCIFPS_screw,screw,857.6,1655.75,5744.1,0.5226,0.528
+Timing_CCIFPS_tile,tile,171.72,1646.57,3842.9,0.5692,0.6959
+Timing_CCIFPS_toothbrush,toothbrush,359.72,365.01,990.7,0.3835,0.5242
+Timing_CCIFPS_transistor,transistor,212.36,454.36,1668.7,0.6463,0.6153
+Timing_CCIFPS_wood,wood,316.91,1226.91,3833.5,0.5442,0.5549
+Timing_CCIFPS_zipper,zipper,475.49,1640.47,3963.1,0.6742,0.7161

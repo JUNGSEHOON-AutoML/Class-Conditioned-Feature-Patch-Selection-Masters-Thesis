@@ -1,0 +1,72 @@
+{
+  "class": "transistor",
+  "tau_auto": 0.03,
+  "all_mbqs": [
+    {
+      "tau": 0.035,
+      "sampling_type": "greedy",
+      "bank_size": 30784,
+      "mbqs": 0.1825112468230048
+    },
+    {
+      "tau": 0.025,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.17655239781748172
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 55389,
+      "mbqs": 0.17542681951208117
+    },
+    {
+      "tau": 0.035,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.11477925504529954
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.1131047627412896
+    },
+    {
+      "tau": 0.025,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.11015245101729214
+    }
+  ],
+  "top3_ap": [
+    {
+      "tau": 0.025,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.17655239781748172,
+      "pixel_ap": 0.4964
+    },
+    {
+      "tau": 0.035,
+      "sampling_type": "greedy",
+      "bank_size": 30784,
+      "mbqs": 0.1825112468230048,
+      "pixel_ap": 0.4788
+    },
+    {
+      "tau": 0.035,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.11477925504529954,
+      "pixel_ap": 0.4618
+    }
+  ],
+  "best": {
+    "tau": 0.025,
+    "sampling_type": "greedy",
+    "bank_size": 70000,
+    "mbqs": 0.17655239781748172,
+    "pixel_ap": 0.4964
+  }
+}

@@ -1,0 +1,3 @@
+Row Names,Instance AUROC,Full Pixel AUROC,Full Pixel AP,Full Pixel Precision,Full Pixel Recall,Full Pixel F1,Anomaly Pixel AUROC,Anomaly Pixel AP,Anomaly Pixel Precision,Anomaly Pixel Recall,Anomaly Pixel F1,Memory Bank Size,Offline Time (s),Inference Time (s),Inference (ms/img)
+mvtec_carpet,0.9864,0.99,0.6969,0.6134,0.7584,0.6782,0.9885,0.7002,0.6083,0.7669,0.6785,12608.0,529.88,120.15,1026.96
+Mean,0.9864,0.99,0.6969,0.6134,0.7584,0.6782,0.9885,0.7002,0.6083,0.7669,0.6785,12608.0,529.88,120.15,1026.96

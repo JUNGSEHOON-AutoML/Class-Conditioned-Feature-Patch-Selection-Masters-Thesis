@@ -1,0 +1,3 @@
+Row Names,Instance AUROC,Full Pixel AUROC,Full Pixel AP,Full Pixel Precision,Full Pixel Recall,Full Pixel F1,Anomaly Pixel AUROC,Anomaly Pixel AP,Anomaly Pixel Precision,Anomaly Pixel Recall,Anomaly Pixel F1,Memory Bank Size
+mvtec_metal_nut,0.9819,0.9869,0.904,0.8413,0.92,0.8789,0.9841,0.9057,0.8419,0.9237,0.8809,16702.0
+Mean,0.9819,0.9869,0.904,0.8413,0.92,0.8789,0.9841,0.9057,0.8419,0.9237,0.8809,16702.0

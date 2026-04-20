@@ -1,0 +1,72 @@
+{
+  "class": "metal_nut",
+  "tau_auto": 0.03,
+  "all_mbqs": [
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.1739918249619779
+    },
+    {
+      "tau": 0.025,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.17388805301166774
+    },
+    {
+      "tau": 0.035,
+      "sampling_type": "greedy",
+      "bank_size": 57429,
+      "mbqs": 0.1726858853772384
+    },
+    {
+      "tau": 0.035,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.13583064448759652
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.13487252855300902
+    },
+    {
+      "tau": 0.025,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.13461730411839976
+    }
+  ],
+  "top3_ap": [
+    {
+      "tau": 0.035,
+      "sampling_type": "d2",
+      "bank_size": 70000,
+      "mbqs": 0.13583064448759652,
+      "pixel_ap": 0.9066
+    },
+    {
+      "tau": 0.03,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.1739918249619779,
+      "pixel_ap": 0.9053
+    },
+    {
+      "tau": 0.025,
+      "sampling_type": "greedy",
+      "bank_size": 70000,
+      "mbqs": 0.17388805301166774,
+      "pixel_ap": 0.9053
+    }
+  ],
+  "best": {
+    "tau": 0.035,
+    "sampling_type": "d2",
+    "bank_size": 70000,
+    "mbqs": 0.13583064448759652,
+    "pixel_ap": 0.9066
+  }
+}
